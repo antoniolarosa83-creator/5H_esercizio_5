@@ -6,7 +6,12 @@
 -- musicale MusicOmega - Convertito per PostgreSQL
 -- ================================================================================
 
--- Drop delle tabelle se esistono (per riavviare da zero)
+-- Rimuove tutte le tabelle esistenti dal database per garantire una partenza pulita.
+-- Utilizza IF EXISTS per evitare errori se le tabelle non esistono ancora.
+-- L'ordine segue le dipendenze delle foreign key (tabelle dipendenti prima di quelle indipendenti).
+-- Necessario per eseguire lo script multiple volte senza conflitti di creazione.
+-- Attenzione: questa operazione cancella tutti i dati presenti nel database.
+
 DROP TABLE IF EXISTS ASCOLTO;
 DROP TABLE IF EXISTS CONTIENE_BRANO;
 DROP TABLE IF EXISTS PLAYLIST;
@@ -20,6 +25,13 @@ DROP TABLE IF EXISTS UTENTE;
 -- TABELLA UTENTE
 -- Contiene i dati degli utenti registrati a MusicOmega
 -- ================================================================================
+
+-- Questa tabella memorizza i profili dei clienti con informazioni personali e di contratto.
+-- ID_Utente è la chiave primaria autoincrementale che identifica univocamente ogni utente.
+-- Email è UNIQUE per garantire un solo account per indirizzo email.
+-- Scadenza_Contratto traccia la data di fine abbonamento (importante per fatturazione).
+-- Data_Registrazione e flag Attivo consentono di monitorare il ciclo di vita dell'utente.
+
 CREATE TABLE UTENTE (
     ID_Utente SERIAL PRIMARY KEY,
     Nome VARCHAR(50) NOT NULL,
@@ -38,6 +50,13 @@ CREATE INDEX IDX_UTENTE_SCADENZA ON UTENTE(Scadenza_Contratto);
 -- TABELLA ARTISTA
 -- Contiene i dati degli artisti del catalogo
 -- ================================================================================
+
+-- Questa tabella memorizza le informazioni degli artisti musicali presenti nel catalogo.
+-- ID_Artista è la chiave primaria che identifica univocamente ogni artista.
+-- Nome è UNIQUE per evitare duplicati (stesso artista registrato più volte).
+-- Note_Biografiche fornisce dettagli sulla storia e carriera dell'artista.
+-- Nazionalità e flag Attivo permettono di filtrare e gestire il catalogo degli artisti.
+
 CREATE TABLE ARTISTA (
     ID_Artista SERIAL PRIMARY KEY,
     Nome VARCHAR(100) NOT NULL UNIQUE,
@@ -53,6 +72,13 @@ CREATE INDEX IDX_ARTISTA_NOME ON ARTISTA(Nome);
 -- TABELLA GENERE
 -- Contiene i generi musicali disponibili
 -- ================================================================================
+
+-- Questa tabella cataloga i generi musicali disponibili sulla piattaforma.
+-- ID_Genere è la chiave primaria che identifica univocamente ogni genere.
+-- Nome è UNIQUE per evitare duplicati di generi (es. "Rock" registrato una sola volta).
+-- Descrizione fornisce informazioni sul tipo di musica e caratteristiche del genere.
+-- Questa tabella consente di organizzare e categorizzare il catalogo musicale.
+
 CREATE TABLE GENERE (
     ID_Genere SERIAL PRIMARY KEY,
     Nome VARCHAR(50) NOT NULL UNIQUE,
@@ -66,6 +92,13 @@ CREATE INDEX IDX_GENERE_NOME ON GENERE(Nome);
 -- TABELLA ALBUM
 -- Contiene gli album con relativi metadati
 -- ================================================================================
+
+-- Questa tabella memorizza le informazioni degli album musicali nel catalogo.
+-- ID_Album è la chiave primaria che identifica univocamente ogni album.
+-- ID_Artista è una foreign key che collega l'album all'artista proprietario (relazione 1:N).
+-- Data_Pubblicazione traccia quando l'album è stato ufficialmente rilasciato.
+-- Immagine_Copertina memorizza l'artwork dell'album in formato binario (BYTEA).
+
 CREATE TABLE ALBUM (
     ID_Album SERIAL PRIMARY KEY,
     Titolo VARCHAR(150) NOT NULL,
@@ -85,6 +118,13 @@ CREATE INDEX IDX_ALBUM_DATA_PUB ON ALBUM(Data_Pubblicazione);
 -- TABELLA BRANO
 -- Contiene i singoli brani musicali
 -- ================================================================================
+
+-- Questa tabella memorizza i singoli brani del catalogo musicale con tutti i metadati.
+-- ID_Brano è la chiave primaria che identifica univocamente ogni brano.
+-- Foreign keys verso ARTISTA, GENERE e ALBUM stabiliscono le relazioni con altre entità.
+-- Durata è espressa in secondi per permettere calcoli temporali nei report.
+-- URL_Audio è UNIQUE per evitare duplicati e contiene il percorso del file audio.
+
 CREATE TABLE BRANO (
     ID_Brano SERIAL PRIMARY KEY,
     Titolo VARCHAR(150) NOT NULL,
@@ -113,6 +153,13 @@ CREATE INDEX IDX_BRANO_ASCOLTI ON BRANO(Num_Ascolti);
 -- TABELLA PLAYLIST
 -- Contiene le playlist create dagli utenti
 -- ================================================================================
+
+-- Questa tabella memorizza le playlist personalizzate create dagli utenti.
+-- ID_Playlist è la chiave primaria che identifica univocamente ogni playlist.
+-- ID_Utente è una foreign key che collega la playlist al proprietario (relazione 1:N).
+-- Pubblica indica se la playlist è visibile ad altri utenti (pubblica) o privata.
+-- Data_Creazione e Data_Modifica tracciano il ciclo di vita della playlist.
+
 CREATE TABLE PLAYLIST (
     ID_Playlist SERIAL PRIMARY KEY,
     Titolo VARCHAR(150) NOT NULL,
@@ -132,6 +179,13 @@ CREATE INDEX IDX_PLAYLIST_DATA_CREAZIONE ON PLAYLIST(Data_Creazione);
 -- TABELLA CONTIENE_BRANO (Relazione M:N tra PLAYLIST e BRANO)
 -- Specifica quali brani sono contenuti in ogni playlist
 -- ================================================================================
+
+-- Questa tabella implementa la relazione many-to-many (M:N) tra PLAYLIST e BRANO.
+-- La chiave primaria è composita (ID_Playlist, ID_Brano) per evitare duplicati.
+-- Posizione indica l'ordine sequenziale dei brani all'interno della playlist.
+-- Data_Aggiunta traccia quando il brano è stato aggiunto alla playlist.
+-- Questa struttura consente a un brano di essere in multiple playlist con posizioni diverse.
+
 CREATE TABLE CONTIENE_BRANO (
     ID_Playlist INT NOT NULL,
     ID_Brano INT NOT NULL,
@@ -149,6 +203,13 @@ CREATE INDEX IDX_CONTIENE_BRANO_POSIZIONE ON CONTIENE_BRANO(ID_Playlist, Posizio
 -- TABELLA ASCOLTO
 -- Registra ogni ascolto di un brano da parte di un utente
 -- ================================================================================
+
+-- Questa tabella traccia ogni singolo evento di ascolto sulla piattaforma.
+-- ID_Ascolto è la chiave primaria che identifica univocamente ogni evento.
+-- Foreign keys verso UTENTE e BRANO registrano chi ha ascoltato cosa.
+-- Data_Ascolto traccia quando l'evento di ascolto è avvenuto (utile per analisi temporali).
+-- Mi_Piace e Completato sono flag booleani che registrano il comportamento dell'utente durante l'ascolto.
+
 CREATE TABLE ASCOLTO (
     ID_Ascolto SERIAL PRIMARY KEY,
     ID_Utente INT NOT NULL,
@@ -170,6 +231,12 @@ CREATE INDEX IDX_ASCOLTO_UTENTE_DATA ON ASCOLTO(ID_Utente, Data_Ascolto);
 -- ================================================================================
 -- DATI DI ESEMPIO (OPTIONAL - Commentare se non necessari)
 -- ================================================================================
+
+-- Questa sezione inserisce dati di test nel database per scopi dimostrativi.
+-- Include generi musicali, artisti, album, brani, utenti, playlist e ascolti.
+-- I dati sono realistici e coerenti (es. brani collegati ai loro album e artisti).
+-- Utile per testare le query e dimostrare il funzionamento del sistema.
+-- È possibile commentare questa sezione se si desidera un database completamente vuoto.
 
 -- Inserimento generi
 INSERT INTO GENERE (Nome, Descrizione) VALUES
@@ -266,6 +333,12 @@ INSERT INTO ASCOLTO (ID_Utente, ID_Brano, Data_Ascolto, Durata_Ascolto, Mi_Piace
 -- VISTE UTILI (Views) per semplificare le query
 -- ================================================================================
 
+-- Questa sezione crea viste (view) che semplificano le query più frequenti.
+-- Le viste sono query salvate che possono essere utilizzate come tabelle virtuali.
+-- Aggregano dati da più tabelle con join già configurati per ridurre complessità.
+-- Rendono il codice più leggibile e manutenibile nascondendo la complessità SQL.
+-- Le tre viste principali forniscono: brani completi, top brani e info playlist.
+
 -- Vista: Brani con informazioni complete
 CREATE VIEW VW_BRANI_COMPLETI AS
 SELECT
@@ -283,6 +356,12 @@ JOIN GENERE g ON b.ID_Genere = g.ID_Genere
 LEFT JOIN ALBUM alb ON b.ID_Album = alb.ID_Album
 WHERE b.Attivo = true;
 
+-- Questa vista filtra solo i brani attivi ed effettua i join con artista, genere e album.
+-- Fornisce una visione unificata con tutte le informazioni essenziali di ogni brano.
+-- Include il titolo dell'album se disponibile (tramite LEFT JOIN).
+-- Filtra per Attivo = true per escludere brani cancellati logicamente.
+-- Utilizzabile in query come: SELECT * FROM VW_BRANI_COMPLETI WHERE Genere = 'Rock'
+
 -- Vista: Top brani per ascolti
 CREATE VIEW VW_TOP_BRANI AS
 SELECT
@@ -297,6 +376,12 @@ JOIN GENERE g ON b.ID_Genere = g.ID_Genere
 ORDER BY b.Num_Ascolti DESC
 LIMIT 100;
 
+-- Questa vista fornisce una classifica dei 100 brani più ascoltati sulla piattaforma.
+-- Ordina i brani per numero di ascolti in ordine decrescente (più ascoltati primo).
+-- Include il genere del brano insieme alle informazioni di base (titolo e artista).
+-- Utile per identificare i brani più popolari e per il sistema di raccomandazione.
+-- Limitato a 100 risultati per performance (è possibile modificare il LIMIT).
+
 -- Vista: Playlist con numero di brani
 CREATE VIEW VW_PLAYLIST_INFO AS
 SELECT
@@ -309,6 +394,12 @@ FROM PLAYLIST p
 JOIN UTENTE u ON p.ID_Utente = u.ID_Utente
 LEFT JOIN CONTIENE_BRANO cb ON p.ID_Playlist = cb.ID_Playlist
 GROUP BY p.ID_Playlist, p.Titolo, u.Nome, u.Cognome, p.Data_Creazione;
+
+-- Questa vista fornisce informazioni aggregate sulle playlist degli utenti.
+-- Mostra il numero di brani contenuti in ogni playlist tramite COUNT(cb.ID_Brano).
+-- Include il nome completo dell'utente proprietario della playlist.
+-- Filtra con LEFT JOIN per includesere anche playlist vuote (con Numero_Brani = 0).
+-- Utile per analizzare l'attività di creazione playlist e il loro contenuto.
 
 -- ================================================================================
 -- Fine dello script
